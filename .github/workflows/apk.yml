@@ -11,8 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Распаковать проект
-        run: unzip -o glubinya*.zip
+      - name: Распаковать самый новый проект
+        run: unzip -o "$(ls glubinya*.zip | sort -V | tail -n 1)"
 
       - name: Скачать Godot и шаблоны
         run: |
@@ -25,9 +25,6 @@ jobs:
 
       - name: Настроить Android
         run: |
-          keytool -genkeypair -keyalg RSA -alias androiddebugkey -keypass android \
-            -storepass android -keystore $HOME/debug.keystore \
-            -dname "CN=Android Debug" -validity 9999
           mkdir -p ~/.config/godot
           cat > ~/.config/godot/editor_settings-4.3.tres <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -35,7 +32,7 @@ jobs:
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME_17_X64"
-          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore = "$PWD/glubinya/tools/debug.p12"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
@@ -51,6 +48,7 @@ jobs:
           gradle_build/use_gradle_build=false
           architectures/armeabi-v7a=true
           architectures/arm64-v8a=true
+          version/code=$GITHUB_RUN_NUMBER
           package/unique_name="com.example.glubinya"
           package/name="Глубинья"
           package/signed=true
@@ -61,8 +59,9 @@ jobs:
       - name: Проверить код игры
         run: |
           godot --headless --path glubinya --import
-          godot --headless --path glubinya --quit-after 300 2>&1 | tee run.log
+          godot --headless --path glubinya --quit-after 300 -- --smoke 2>&1 | tee run.log
           ! grep -E "SCRIPT ERROR|Parse Error" run.log
+          grep "SMOKE OK" run.log
 
       - name: Собрать APK
         run: |
@@ -73,3 +72,4 @@ jobs:
         with:
           name: glubinya-apk
           path: glubinya.apk
+
